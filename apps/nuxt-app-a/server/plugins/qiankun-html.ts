@@ -44,6 +44,25 @@ const buildCompatScript = (imports: string[]) => {
 };
 
 export default defineNitroPlugin((nitroApp) => {
+  nitroApp.hooks.hook("render:html", (html, { event }) => {
+    if (!import.meta.dev) return;
+    if (!event.path.startsWith("/apps/nuxt-app-a")) return;
+
+    const moduleScriptRegex = /<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*><\/script>/;
+    const imports: string[] = [];
+
+    html.head = html.head.filter((tag) => {
+      const match = tag.match(moduleScriptRegex);
+      if (!match) return true;
+      imports.push(match[1]);
+      return false;
+    });
+
+    if (imports.length > 0) {
+      html.head.push(buildCompatScript(imports));
+    }
+  });
+
   nitroApp.hooks.hook("render:response", (response, { event }) => {
     if (!import.meta.dev) return;
     if (!event.path.startsWith("/apps/nuxt-app-a")) return;
