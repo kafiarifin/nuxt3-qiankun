@@ -5,9 +5,10 @@ const useDevMode = true;
 
 const stripReactRefreshPreamblePlugin = () => ({
   name: "strip-react-refresh-preamble",
+  enforce: "post" as const,
   transformIndexHtml(html: string) {
     return html.replace(
-      /<script type="module">import \{ injectIntoGlobalHook \} from "\/@react-refresh";[\s\S]*?<\/script>/,
+      /<script type="module">\s*import\s+\{\s*injectIntoGlobalHook\s*\}\s+from\s+"\/@react-refresh";[\s\S]*?<\/script>/,
       ""
     );
   }

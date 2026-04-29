@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 3103",
-    "build": "tsc -b && vite build",
+    "dev": "vite --config vite.config.ts --port 3103",
+    "build": "tsc -b && vite --config vite.config.ts build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

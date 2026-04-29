@@ -50,7 +50,7 @@ export const registerQiankunApps = () => {
     [
       {
         name: "nuxt-app-a",
-        entry: "//localhost:3101/apps/nuxt-app-a/",
+        entry: "http://localhost:3101/apps/nuxt-app-a/",
         container: "#micro-container",
         activeRule: (location) => location.pathname.startsWith("/apps/nuxt-app-a"),
         props: {
@@ -78,7 +78,7 @@ export const registerQiankunApps = () => {
     ],
     {
       beforeLoad: [
-        (app) => {
+        async (app) => {
           const detail = logLifecycle("beforeLoad", app.name);
           addNotification("info", `Lagi muat ${app.name}`);
           if (!detail.hasContainer) {
@@ -87,7 +87,7 @@ export const registerQiankunApps = () => {
         }
       ],
       beforeMount: [
-        (app) => {
+        async (app) => {
           const detail = logLifecycle("beforeMount", app.name);
           if (!detail.hasContainer) {
             addNotification("warning", `Container micro-app belum ada saat beforeMount (${app.name})`);
@@ -95,13 +95,13 @@ export const registerQiankunApps = () => {
         }
       ],
       afterMount: [
-        (app) => {
+        async (app) => {
           logLifecycle("afterMount", app.name);
           addNotification("success", `${app.name} sudah aktif`);
         }
       ],
       afterUnmount: [
-        (app) => {
+        async (app) => {
           logLifecycle("afterUnmount", app.name);
           addNotification("info", `${app.name} sudah dilepas`);
         }

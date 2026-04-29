@@ -43,50 +43,41 @@ const buildCompatScript = (imports: string[]) => {
   ].join("\n");
 };
 
-export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook("render:html", (html, { event }) => {
-    if (!import.meta.dev) return;
-    if (!event.path.startsWith("/apps/nuxt-app-a")) return;
+const injectQiankunCompat = (html: string) => {
+  if (html.includes("window['nuxt-app-a']") || html.includes('window["nuxt-app-a"]')) {
+    return html;
+  }
 
-    const moduleScriptRegex = /<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*><\/script>/;
-    const imports: string[] = [];
+  const moduleScriptRegex = /<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*><\/script>/g;
+  const imports: string[] = [];
 
-    html.head = html.head.filter((tag) => {
-      const match = tag.match(moduleScriptRegex);
-      if (!match) return true;
-      imports.push(match[1]);
-      return false;
-    });
-
-    if (imports.length > 0) {
-      html.head.push(buildCompatScript(imports));
-    }
+  const withoutModuleScripts = html.replace(moduleScriptRegex, (_full, src: string) => {
+    imports.push(src);
+    return "";
   });
 
+  if (!imports.length) {
+    return html;
+  }
+
+  const withoutPreloads = withoutModuleScripts.replace(
+    /<link\b[^>]*rel=["']modulepreload["'][^>]*>/g,
+    ""
+  );
+
+  if (withoutPreloads.includes("</head>")) {
+    return withoutPreloads.replace("</head>", `${buildCompatScript(imports)}</head>`);
+  }
+
+  return `${buildCompatScript(imports)}${withoutPreloads}`;
+};
+
+export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook("render:response", (response, { event }) => {
-    if (!import.meta.dev) return;
-    if (!event.path.startsWith("/apps/nuxt-app-a")) return;
     if (typeof response.body !== "string") return;
+    if (!response.body.includes("<html")) return;
+    if (!response.body.includes('id="__nuxt"')) return;
 
-    const contentType = String(response.headers["content-type"] || "");
-    if (!contentType.includes("text/html") && !response.body.includes("<!DOCTYPE html>")) {
-      return;
-    }
-
-    if (response.body.includes("window['nuxt-app-a']") || response.body.includes('window["nuxt-app-a"]')) {
-      return;
-    }
-
-    const moduleScriptRegex = /<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*><\/script>/g;
-    const imports: string[] = [];
-
-    const strippedHtml = response.body.replace(moduleScriptRegex, (_full, src: string) => {
-      imports.push(src);
-      return "";
-    });
-
-    if (!imports.length) return;
-
-    response.body = strippedHtml.replace("</head>", `${buildCompatScript(imports)}</head>`);
+    response.body = injectQiankunCompat(response.body);
   });
 });
