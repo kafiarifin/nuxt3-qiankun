@@ -10,11 +10,39 @@ const buildCompatScript = (imports: string[]) => {
   return [
     "<script>",
     "(() => {",
+    "  const syncNuxtRuntimeConfig = () => {",
+    "    try {",
+    "      if (!window.proxy) return;",
+    "      const proxyWindow = window.proxy;",
+    "      const currentWindow = window;",
+    "      const fromCurrent = currentWindow.__NUXT__;",
+    "      const fromProxy = proxyWindow.__NUXT__;",
+    "      if (fromCurrent && !fromProxy) {",
+    "        proxyWindow.__NUXT__ = fromCurrent;",
+    "      }",
+    "      if (fromProxy && !fromCurrent) {",
+    "        currentWindow.__NUXT__ = fromProxy;",
+    "      }",
+    "    } catch (_err) {}",
+    "  };",
+    "",
     "  const createDeffer = (hookName) => {",
     "    const d = new Promise((resolve) => {",
-    "      if (window.proxy) {",
-    "        window.proxy[`vite${hookName}`] = resolve;",
-    "      }",
+      "      let retried = 0;",
+      "      const attach = () => {",
+      "        if (window.proxy) {",
+      "          window.proxy[`vite${hookName}`] = resolve;",
+      "          return true;",
+      "        }",
+      "        return false;",
+      "      };",
+      "      if (attach()) return;",
+      "      const timer = setInterval(() => {",
+      "        retried += 1;",
+      "        if (attach() || retried > 40) {",
+      "          clearInterval(timer);",
+      "        }",
+      "      }, 50);",
     "    });",
     "    return (props) => d.then((fn) => fn(props));",
     "  };",
@@ -27,16 +55,43 @@ const buildCompatScript = (imports: string[]) => {
     `  window.qiankunName = ${JSON.stringify(QIANKUN_APP_NAME)};`,
     `  window[${JSON.stringify(QIANKUN_APP_NAME)}] = { bootstrap, mount, unmount, update };`,
     "",
+    "  syncNuxtRuntimeConfig();",
     `  Promise.all([${importCalls.join(",")}]).finally(() => {`,
+    "    syncNuxtRuntimeConfig();",
+    "    const bindLifecycle = () => {",
     "    const qiankunLifeCycle =",
     `      window.moudleQiankunAppLifeCycles && window.moudleQiankunAppLifeCycles[${JSON.stringify(QIANKUN_APP_NAME)}];`,
     "",
-    "    if (qiankunLifeCycle && window.proxy) {",
-    "      window.proxy.vitemount((props) => qiankunLifeCycle.mount(props));",
-    "      window.proxy.viteunmount((props) => qiankunLifeCycle.unmount(props));",
-    "      window.proxy.vitebootstrap(() => qiankunLifeCycle.bootstrap());",
-    "      window.proxy.viteupdate((props) => qiankunLifeCycle.update(props));",
-    "    }",
+    "      if (qiankunLifeCycle && window.proxy) {",
+    "        window.proxy.vitemount((props) => qiankunLifeCycle.mount(props));",
+    "        window.proxy.viteunmount((props) => qiankunLifeCycle.unmount(props));",
+    "        window.proxy.vitebootstrap(() => qiankunLifeCycle.bootstrap());",
+    "        window.proxy.viteupdate((props) => qiankunLifeCycle.update(props));",
+    "        return true;",
+    "      }",
+    "      return false;",
+    "    };",
+    "",
+    "    if (bindLifecycle()) return;",
+    "    let retries = 0;",
+    "    const timer = setInterval(() => {",
+    "      syncNuxtRuntimeConfig();",
+    "      retries += 1;",
+    "      if (bindLifecycle()) {",
+    "        clearInterval(timer);",
+    "        return;",
+    "      }",
+    "      if (retries > 40) {",
+    "        if (window.proxy) {",
+    "          window.proxy.vitemount(() => Promise.resolve());",
+    "          window.proxy.viteunmount(() => Promise.resolve());",
+    "          window.proxy.vitebootstrap(() => Promise.resolve());",
+    "          window.proxy.viteupdate(() => Promise.resolve());",
+    "        }",
+    "        console.error('[nuxt-app-a] lifecycle qiankun tidak ketemu setelah retry');",
+    "        clearInterval(timer);",
+    "      }",
+    "    }, 50);",
     "  });",
     "})();",
     "</script>"
@@ -65,11 +120,17 @@ const injectQiankunCompat = (html: string) => {
     ""
   );
 
+  // Nuxt runtimeConfig diserialisasi pada script inline di body.
+  // Karena itu lifecycle loader qiankun harus dieksekusi setelah script body selesai.
+  if (withoutPreloads.includes("</body>")) {
+    return withoutPreloads.replace("</body>", `${buildCompatScript(imports)}</body>`);
+  }
+
   if (withoutPreloads.includes("</head>")) {
     return withoutPreloads.replace("</head>", `${buildCompatScript(imports)}</head>`);
   }
 
-  return `${buildCompatScript(imports)}${withoutPreloads}`;
+  return `${withoutPreloads}${buildCompatScript(imports)}`;
 };
 
 export default defineNitroPlugin((nitroApp) => {
