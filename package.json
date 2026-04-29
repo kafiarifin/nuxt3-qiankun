@@ -1,0 +1,23 @@
+{
+  "name": "qiankun-microfrontend-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @services/dummy-api & npm run dev -w @apps/shell & npm run dev -w @apps/nuxt-app-a & npm run dev -w @apps/vue-app-b & npm run dev -w @apps/react-app-c & wait",
+    "dev:api": "npm run dev -w @services/dummy-api",
+    "dev:shell": "npm run dev -w @apps/shell",
+    "dev:nuxt": "npm run dev -w @apps/nuxt-app-a",
+    "dev:vue": "npm run dev -w @apps/vue-app-b",
+    "dev:react": "npm run dev -w @apps/react-app-c",
+    "build": "npm run build -ws --if-present",
+    "typecheck": "npm run typecheck -ws --if-present"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
